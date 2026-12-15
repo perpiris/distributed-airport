@@ -1,4 +1,4 @@
-﻿namespace DistributedAirport.Application.Airports.GetAirportInfo;
+namespace DistributedAirport.Application.Airports.GetAirportInfo;
 
 public sealed record AirportInfo(
     string AirportCode,
