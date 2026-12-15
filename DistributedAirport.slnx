@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/DistributedAirport.Api/DistributedAirport.Api.csproj" />
+    <Project Path="src/DistributedAirport.Application/DistributedAirport.Application.csproj" />
+    <Project Path="src/DistributedAirport.Domain/DistributedAirport.Domain.csproj" />
+    <Project Path="src/DistributedAirport.Infrastructure/DistributedAirport.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DistributedAirport.Application.UnitTests/DistributedAirport.Application.UnitTests.csproj" />
+  </Folder>
+</Solution>

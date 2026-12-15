@@ -1,0 +1,28 @@
+services:
+  sql:
+    image: mcr.microsoft.com/mssql/server:2025-latest
+    # SQL Server has no ARM64 image. On an Apple Silicon Mac, Docker runs this image with emulation.
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: Dev_Passw0rd!
+    volumes:
+      - sql-data:/var/opt/mssql
+
+  ath-api:
+    build:
+      context: .
+      dockerfile: src/DistributedAirport.Api/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      AirportInfo__Code: ATH
+      AirportInfo__Name: Athens International Airport
+      AirportInfo__Timezone: Europe/Athens
+      ConnectionStrings__AirportDb: Server=sql;Database=Airport_ATH;User Id=sa;Password=Dev_Passw0rd!;TrustServerCertificate=True
+    ports:
+      - "5001:8080"
+    depends_on:
+      - sql
+
+volumes:
+  sql-data:
