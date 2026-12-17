@@ -1,3 +1,27 @@
+# Settings that every airport API shares. Each airport service merges them in with "<<:".
+x-airport-api: &airport-api
+  build:
+    context: .
+    dockerfile: src/DistributedAirport.Api/Dockerfile
+  # One image for all airports: compose builds it one time, and each airport runs it with its own settings.
+  image: distributed-airport-api
+  depends_on:
+    sql:
+      condition: service_healthy
+    apm-server:
+      condition: service_started
+  # Checks only that the process answers. /health/ready also checks the database.
+  healthcheck:
+    test: ["CMD", "curl", "--fail", "--silent", "--output", "/dev/null", "http://localhost:8080/health/live"]
+    interval: 10s
+    timeout: 5s
+    retries: 3
+    start_period: 10s
+
+x-airport-api-environment: &airport-api-environment
+  ASPNETCORE_ENVIRONMENT: Development
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://apm-server:8200
+
 services:
   sql:
     image: mcr.microsoft.com/mssql/server:2025-latest
@@ -8,21 +32,90 @@ services:
       MSSQL_SA_PASSWORD: Dev_Passw0rd!
     volumes:
       - sql-data:/var/opt/mssql
+    # Healthy when SQL Server accepts a login and runs a query. "$$" stops compose from reading
+    # the variable, so the shell in the container gets $MSSQL_SA_PASSWORD.
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -b -Q \"SELECT 1\" -o /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
   ath-api:
-    build:
-      context: .
-      dockerfile: src/DistributedAirport.Api/Dockerfile
+    <<: *airport-api
     environment:
-      ASPNETCORE_ENVIRONMENT: Development
+      <<: *airport-api-environment
       AirportInfo__Code: ATH
       AirportInfo__Name: Athens International Airport
       AirportInfo__Timezone: Europe/Athens
       ConnectionStrings__AirportDb: Server=sql;Database=Airport_ATH;User Id=sa;Password=Dev_Passw0rd!;TrustServerCertificate=True
     ports:
       - "5001:8080"
+
+  skg-api:
+    <<: *airport-api
+    environment:
+      <<: *airport-api-environment
+      AirportInfo__Code: SKG
+      AirportInfo__Name: Thessaloniki Airport Makedonia
+      AirportInfo__Timezone: Europe/Athens
+      ConnectionStrings__AirportDb: Server=sql;Database=Airport_SKG;User Id=sa;Password=Dev_Passw0rd!;TrustServerCertificate=True
+    ports:
+      - "5002:8080"
+
+  # Sends http://<code>.localhost to the API of that airport, for example http://ath.localhost/swagger.
+  nginx:
+    image: nginx:1.30-alpine
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "80:80"
     depends_on:
-      - sql
+      ath-api:
+        condition: service_healthy
+      skg-api:
+        condition: service_healthy
+
+  # Stores the traces, metrics and logs.
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.6.0
+    environment:
+      discovery.type: single-node
+      # Local development only: no TLS and no login.
+      xpack.security.enabled: "false"
+      ES_JAVA_OPTS: -Xms1g -Xmx1g
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl --silent --fail http://localhost:9200/_cluster/health?wait_for_status=yellow || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+
+  # Receives OTLP (gRPC and HTTP) on port 8200 and writes the data to Elasticsearch.
+  apm-server:
+    image: docker.elastic.co/apm/apm-server:9.6.0
+    command:
+      - -e
+      - -E
+      - apm-server.host=0.0.0.0:8200
+      - -E
+      - output.elasticsearch.hosts=["http://elasticsearch:9200"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+
+  # The UI at http://localhost:5601. Traces are in Observability > Applications, logs are in Discover.
+  kibana:
+    image: docker.elastic.co/kibana/kibana:9.6.0
+    environment:
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+    ports:
+      - "5601:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
 
 volumes:
   sql-data:
+  elasticsearch-data:

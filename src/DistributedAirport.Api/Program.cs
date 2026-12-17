@@ -1,10 +1,13 @@
 using System.Globalization;
 using DistributedAirport.Api.ExceptionHandling;
+using DistributedAirport.Api.HealthChecks;
+using DistributedAirport.Api.Telemetry;
 using DistributedAirport.Application;
 using DistributedAirport.Application.Airports;
 using DistributedAirport.Infrastructure;
 using Microsoft.Extensions.Options;
 using Serilog;
+using Serilog.Events;
 using Serilog.Sinks.SystemConsole.Themes;
 
 Log.Logger = new LoggerConfiguration()
@@ -17,13 +20,15 @@ try
 
     builder.Services
         .AddApplication()
-        .AddInfrastructure(builder.Configuration);
+        .AddInfrastructure(builder.Configuration)
+        .AddTelemetry(builder.Configuration);
 
     builder.Services.AddSerilog((services, configuration) => configuration
         .Enrich.WithProperty("Application", services.GetRequiredService<IOptions<AirportInfoOptions>>().Value.Code)
         .ReadFrom.Configuration(builder.Configuration)
         .ReadFrom.Services(services)
-        .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture, theme: AnsiConsoleTheme.Code));
+        .WriteTo.Console(formatProvider: CultureInfo.InvariantCulture, theme: AnsiConsoleTheme.Code)
+        .WriteToOpenTelemetry(services, builder.Configuration));
 
     builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemDetailsCustomizer.Customize);
     builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -40,7 +45,10 @@ try
 
     string airportCode = app.Services.GetRequiredService<IOptions<AirportInfoOptions>>().Value.Code;
 
-    app.UseSerilogRequestLogging();
+    app.UseSerilogRequestLogging(options => options.GetLevel = (httpContext, _, exception) =>
+        HealthCheckEndpoints.IsHealthCheckRequest(httpContext) ? LogEventLevel.Verbose
+        : exception is not null || httpContext.Response.StatusCode >= StatusCodes.Status500InternalServerError ? LogEventLevel.Error
+        : LogEventLevel.Information);
     app.UseExceptionHandler();
     app.UseStatusCodePages();
 
@@ -56,6 +64,7 @@ try
 
     app.UseAuthorization();
     app.MapControllers();
+    app.MapHealthCheckEndpoints();
 
     app.Run();
     return 0;
