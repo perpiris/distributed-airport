@@ -1,3 +1,4 @@
+using DistributedAirport.Infrastructure.HealthChecks;
 using DistributedAirport.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -14,6 +15,9 @@ public static class DependencyInjection
 
         services.AddDbContext<AirportDbContext>(options => options.UseSqlServer(connectionString));
         services.AddSingleton(TimeProvider.System);
+
+        services.AddHealthChecks()
+            .AddDbContextCheck<AirportDbContext>(name: "airport-database", tags: [HealthCheckTags.Ready]);
 
         return services;
     }

@@ -11,6 +11,10 @@ COPY src/ src/
 RUN dotnet publish src/DistributedAirport.Api/DistributedAirport.Api.csproj --configuration Release --no-restore --output /app
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# The Docker healthcheck calls /health/live with curl. The aspnet image has no HTTP client.
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=build /app .
 USER $APP_UID
