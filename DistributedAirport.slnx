@@ -16,5 +16,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/DistributedAirport.Application.UnitTests/DistributedAirport.Application.UnitTests.csproj" />
+    <Project Path="tests/DistributedAirport.Domain.UnitTests/DistributedAirport.Domain.UnitTests.csproj" />
   </Folder>
 </Solution>

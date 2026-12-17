@@ -22,6 +22,9 @@ try
 
     WebApplication app = builder.Build();
 
+    await app.ApplyMigrationsInDevelopmentAsync();
+    await app.SeedGatesInDevelopmentAsync();
+
     app.UseApiPipeline();
 
     app.Run();
