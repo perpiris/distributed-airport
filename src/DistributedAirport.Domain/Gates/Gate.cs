@@ -14,9 +14,9 @@ public sealed class Gate
     {
         Gate newGate = new()
         {
-            Id =  Guid.CreateVersion7(),
-            Code =  GateCode.Create(concourse, number),
-            Status =  GateStatus.Open
+            Id = Guid.CreateVersion7(),
+            Code = GateCode.Create(concourse, number),
+            Status = GateStatus.Open
         };
 
         return newGate;
