@@ -1,5 +1,6 @@
 using DistributedAirport.Application.Airports;
 using DistributedAirport.Application.Airports.GetAirportInfo;
+using DistributedAirport.Application.Gates.CreateGate;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -16,6 +17,7 @@ public static class DependencyInjection
         services.AddSingleton<IValidateOptions<AirportInfoOptions>, AirportInfoOptionsValidator>();
 
         services.AddScoped<GetAirportInfoHandler>();
+        services.AddScoped<CreateGateHandler>();
 
         return services;
     }
